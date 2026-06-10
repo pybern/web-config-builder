@@ -89,6 +89,19 @@ See [`examples/nextjs-postgres/docs/architecture/`](examples/nextjs-postgres/doc
 
 The manifest is validated with zod ([`src/schema.ts`](src/schema.ts)) so a typo in a trust level or baseline fails the build with a precise error, not a wrong diagram.
 
+## Deterministic graph as evidence
+
+The model is built to be **reproducible and attestable**, not just readable:
+
+- **Content-addressed inputs.** Every file a scanner reads (manifest, route files, `schema.prisma`, env templates, compose/Dockerfile/package.json) is recorded with its SHA-256 in `architecture.model.json` under `evidence.inputs`.
+- **Canonical digest.** The graph (zones, components, connections, routes, entities, dataflows) plus the input hashes are serialized canonically (sorted keys, sorted inputs, volatile fields like timestamps excluded) and hashed: `evidence.modelDigest`. Same inputs ⇒ same digest, on any machine, at any time.
+- **Git binding.** The scanned project's commit (and dirty state) is recorded, so an artefact can assert "this topology was derived from exactly these file contents at commit X".
+- **Digest stamped on every artefact.** Each generated document carries the digest in its header, tying diagrams, dataflow register and controls matrix back to one verifiable model.
+
+This is the same content-hashing discipline build systems like Turborepo and Nx use for cache keys — applied to an architecture graph instead of a task graph. To upgrade it to formal evidence, have CI sign the digest as an [in-toto/SLSA provenance attestation](https://slsa.dev/spec/v1.0/provenance) (e.g. `cosign attest` on the model JSON) — the digest is already the subject you would attest.
+
+> Note: Turborepo/Nx project graphs model *build-time package and task dependencies* (who depends on whom inside the monorepo). This model captures *runtime topology* (zones, ports, dataflows, external services). They are complementary: in a monorepo, the Turborepo/Nx graph is a useful additional scanner input for decomposing the app component into internal modules — see `docs/DESIGN.md`.
+
 ## Governance model
 
 - `security-controls.md` is the **baseline**: every control carries the architecture fact that triggered it, so the matrix is explainable to auditors and self-updates when the architecture changes (add a queue → queue controls appear).

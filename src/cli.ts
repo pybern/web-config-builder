@@ -248,11 +248,26 @@ program
         `\nGenerated ${Object.keys(artefacts).length} artefacts: ${model.components.length} components, ${model.connections.length} connections, ${model.routes.length} API routes, ${controls.length} controls.`,
       ),
     );
+    console.log(
+      pc.dim(
+        `Model digest sha256:${model.evidence.modelDigest} over ${model.evidence.inputs.length} content-addressed input file(s)${model.evidence.gitCommit ? ` @ ${model.evidence.gitCommit.slice(0, 12)}${model.evidence.gitDirty ? " (dirty)" : ""}` : ""}.`,
+      ),
+    );
   });
 
-/** Strip the volatile generated-at timestamp before comparing in --check mode. */
+/**
+ * Strip volatile metadata before comparing in --check mode: timestamps and
+ * the git binding (the committed artefacts were necessarily generated at an
+ * earlier commit than the one CI checks out). The model digest is NOT
+ * stripped — it only changes when the graph or its inputs change, which is
+ * exactly what --check exists to catch.
+ */
 function normalize(content: string): string {
-  return content.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, "<timestamp>").trimEnd();
+  return content
+    .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, "<timestamp>")
+    .replace(/"gitCommit": "[0-9a-f]{40}"/g, '"gitCommit": "<commit>"')
+    .replace(/"gitDirty": (true|false|null)/g, '"gitDirty": "<dirty>"')
+    .trimEnd();
 }
 
 function manifestHeader(): string {

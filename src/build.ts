@@ -1,5 +1,6 @@
 import type { ArchitectureModel, Component, Connection, DataFlow } from "./model.js";
 import { crossesTrustBoundary } from "./model.js";
+import { computeModelDigest, gitState, hashInputs } from "./evidence.js";
 import type { Integration, Manifest } from "./schema.js";
 import { DEFAULT_ZONES } from "./schema.js";
 import { scanEnv } from "./scan/env.js";
@@ -23,13 +24,16 @@ const KIND_FOR_INTEGRATION: Record<Integration["kind"], Component["kind"]> = {
 export async function buildModel(
   projectDir: string,
   manifest: Manifest,
+  manifestFile = "architecture.yaml",
 ): Promise<ArchitectureModel> {
-  const [routes, prisma, envIntegrations, ports] = await Promise.all([
+  const [routes, prisma, envScan, portScan] = await Promise.all([
     scanNextRoutes(projectDir),
     scanPrisma(projectDir),
     scanEnv(projectDir),
     scanPorts(projectDir),
   ]);
+  const envIntegrations = envScan.integrations;
+  const ports = portScan.bindings;
 
   const zones = manifest.network.zones.length ? manifest.network.zones : DEFAULT_ZONES;
   if (!zones.some((z) => z.id === "external")) {
@@ -214,6 +218,22 @@ export async function buildModel(
     });
   }
 
+  // Evidence: content-address every input the graph was derived from and
+  // digest the canonical graph. generatedAt is deliberately excluded so
+  // two runs over identical inputs yield an identical digest.
+  const inputs = hashInputs(projectDir, [
+    { path: manifestFile, role: "manifest" as const },
+    ...routes.map((r) => ({ path: r.file, role: "route" as const })),
+    ...prisma.files.map((f) => ({ path: f, role: "schema" as const })),
+    ...envScan.files.map((f) => ({ path: f, role: "env" as const })),
+    ...portScan.files.map((f) => ({ path: f, role: "ports" as const })),
+  ]);
+  const { commit, dirty } = gitState(projectDir);
+  const modelDigest = computeModelDigest(
+    { manifest, zones, components, connections, routes, entities, dataFlows },
+    inputs,
+  );
+
   return {
     generatedAt: new Date().toISOString(),
     manifest,
@@ -223,6 +243,7 @@ export async function buildModel(
     routes,
     entities,
     dataFlows,
+    evidence: { inputs, gitCommit: commit, gitDirty: dirty, modelDigest },
   };
 }
 

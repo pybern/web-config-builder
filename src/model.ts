@@ -1,3 +1,4 @@
+import type { Evidence } from "./evidence.js";
 import type { Manifest, TrustLevel, Zone } from "./schema.js";
 
 /**
@@ -66,6 +67,7 @@ export interface DataFlow {
 }
 
 export interface ArchitectureModel {
+  /** Volatile metadata — excluded from the evidence digest. */
   generatedAt: string;
   manifest: Manifest;
   zones: Zone[];
@@ -74,6 +76,11 @@ export interface ArchitectureModel {
   routes: ApiRoute[];
   entities: DataEntity[];
   dataFlows: DataFlow[];
+  /**
+   * Reproducibility evidence: content-addressed inputs, git binding and
+   * the canonical digest of the graph. Same inputs => same digest.
+   */
+  evidence: Evidence;
 }
 
 const TRUST_RANK: Record<TrustLevel, number> = {

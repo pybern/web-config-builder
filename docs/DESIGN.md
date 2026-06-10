@@ -50,6 +50,23 @@ Because every control carries the triggering fact, the matrix is *explainable* (
 
 `init` is a ~10-question wizard (hosting provider, regions, CDN/WAF, zoning model, data classification, baseline, PII/SSO/MFA, residency, pen test) that writes a validated `architecture.yaml`. Questions map 1:1 to manifest fields; nothing asked here is derivable from code. Validation is zod-based, so manifest errors fail the build with field-level messages.
 
+## Determinism and evidence
+
+For the graph to serve as *evidence* (audit, change control, attestation), generation must be a pure function of its inputs. The levers used:
+
+1. **No runtime observation in the core pipeline.** Everything is derived from static declarations; no clocks, network calls or environment-dependent behaviour influence the graph.
+2. **Stable ordering everywhere.** Glob results, env keys, integrations, routes and evidence inputs are explicitly sorted; output never depends on filesystem iteration order.
+3. **Canonical serialization + digest.** The graph and the SHA-256 of every input file are serialized with recursively sorted keys (JCS-style) and hashed into `evidence.modelDigest`. Volatile metadata (`generatedAt`, git commit) is recorded but excluded from the digest, so: *same input file contents ⇒ same digest*, verified by running generation twice and in `--check` mode in CI.
+4. **Git binding.** `evidence.gitCommit`/`gitDirty` tie a digest to a revision; a clean tree plus a digest is a complete provenance statement: "this topology is exactly what commit X declares".
+5. **Attestation upgrade path.** Because the digest is content-addressed, CI can sign it (in-toto/SLSA provenance via `cosign attest`) without any changes to the generator. Heuristic outputs that cannot be made certain (e.g. the auth-guard detection) are reported as `unknown — review` rather than guessed, so the *deterministic* claim is never silently weakened by a heuristic.
+
+### Relationship to Turborepo / Nx project graphs
+
+Turborepo's project graph (and Nx's) is derived deterministically from workspace `package.json` dependencies and task pipeline config, and it content-hashes inputs — but for a different purpose (cache keys and task scheduling) over a different domain (**build-time** package/task edges). This tool's graph captures **runtime** topology: zones, trust boundaries, ports, dataflows, external services — the things network/security/governance artefacts are made of. The overlap worth exploiting:
+
+- **Borrowed discipline:** content-addressed inputs → canonical hash → cache/verify. That is exactly the `evidence` block.
+- **Future scanner:** in a monorepo, `turbo run build --dry=json` / `nx graph --file=graph.json` (or `pnpm list --json`) yields the internal package dependency graph deterministically; mapping it into the model would decompose the single `app` component into C4 level-3 modules (which package talks to the DB, which owns the payment integration). Module-level import graphs from [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) or [madge](https://github.com/pahen/madge) serve the same purpose in single-package repos.
+
 ## Key trade-offs
 
 - **Mermaid over Structurizr/D2 as the default renderer.** Mermaid renders natively in GitHub/GitLab PRs and Backstage with zero toolchain; that maximizes the chance the artefacts are actually reviewed. Structurizr DSL and D2 emitters are additive later (the model already carries everything they need).
@@ -63,6 +80,6 @@ Because every control carries the triggering fact, the matrix is *explainable* (
 2. **Terraform/CDK scanner** — reconcile the *declared* physical view against IaC; flag drift (e.g. a security group allowing 0.0.0.0/0 to 5432 contradicts the model).
 3. **Structurizr DSL / LikeC4 emitter** — interactive, layered diagrams for architecture portals.
 4. **Full OSCAL export** + control catalog mapping (resolve `essential-eight`/`nist-800-53-*` baselines to canonical control IDs).
-5. **More scanners**: Drizzle/TypeORM, Express/Fastify/Hono routes, Kafka/SQS client detection from imports (not just env), `middleware.ts` auth-matcher parsing.
+5. **More scanners**: Drizzle/TypeORM, Express/Fastify/Hono routes, Kafka/SQS client detection from imports (not just env), `middleware.ts` auth-matcher parsing, monorepo package graphs (`turbo --dry=json` / `nx graph` / dependency-cruiser) for C4 level-3 decomposition.
 6. **Backstage integration**: emit `catalog-info.yaml` from the model; publish artefacts via TechDocs.
 7. **Runtime drift detection**: compare observed egress (OTel/VPC flow logs) against the connection matrix.

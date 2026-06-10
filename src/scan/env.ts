@@ -54,11 +54,18 @@ const RULES: EnvRule[] = [
   },
 ];
 
-export async function scanEnv(projectDir: string): Promise<Integration[]> {
+export interface EnvScanResult {
+  integrations: Integration[];
+  /** Files read, for the evidence layer. */
+  files: string[];
+}
+
+export async function scanEnv(projectDir: string): Promise<EnvScanResult> {
   const files = await fg([".env.example", ".env.sample", ".env.template", ".env.local.example"], {
     cwd: projectDir,
     dot: true,
   });
+  files.sort();
 
   const keys = new Set<string>();
   for (const file of files) {
@@ -70,7 +77,7 @@ export async function scanEnv(projectDir: string): Promise<Integration[]> {
   }
 
   const found = new Map<string, Integration>();
-  for (const key of keys) {
+  for (const key of [...keys].sort()) {
     for (const rule of RULES) {
       if (rule.pattern.test(key)) {
         const id = rule.integration.id ?? key.toLowerCase();
@@ -80,5 +87,8 @@ export async function scanEnv(projectDir: string): Promise<Integration[]> {
       }
     }
   }
-  return [...found.values()];
+  return {
+    integrations: [...found.values()].sort((a, b) => a.id.localeCompare(b.id)),
+    files,
+  };
 }

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-06-10T08:57:18.660Z",
+  "generatedAt": "2026-06-10T09:06:42.556Z",
   "manifest": {
     "version": 1,
     "system": {
@@ -163,18 +163,18 @@
       "origin": "discovered"
     },
     {
-      "id": "idp",
-      "name": "Identity provider",
-      "kind": "external",
-      "technology": "auth",
-      "zone": "external",
-      "origin": "discovered"
-    },
-    {
       "id": "email",
       "name": "Email provider",
       "kind": "external",
       "technology": "email",
+      "zone": "external",
+      "origin": "discovered"
+    },
+    {
+      "id": "idp",
+      "name": "Identity provider",
+      "kind": "external",
+      "technology": "auth",
       "zone": "external",
       "origin": "discovered"
     },
@@ -235,6 +235,15 @@
     },
     {
       "from": "app",
+      "to": "email",
+      "protocol": "https",
+      "port": 443,
+      "description": "Transactional email (recipient addresses, content)",
+      "encrypted": true,
+      "crossesBoundary": true
+    },
+    {
+      "from": "app",
       "to": "idp",
       "protocol": "https",
       "port": 443,
@@ -248,15 +257,6 @@
       "protocol": "https",
       "port": 443,
       "description": "Webhooks / callbacks",
-      "encrypted": true,
-      "crossesBoundary": true
-    },
-    {
-      "from": "app",
-      "to": "email",
-      "protocol": "https",
-      "port": 443,
-      "description": "Transactional email (recipient addresses, content)",
       "encrypted": true,
       "crossesBoundary": true
     },
@@ -412,17 +412,17 @@
     {
       "id": "DF-4",
       "from": "app",
-      "to": "idp",
-      "description": "OIDC/OAuth flows, identity claims",
-      "data": "OIDC/OAuth flows, identity claims",
+      "to": "email",
+      "description": "Transactional email (recipient addresses, content)",
+      "data": "Transactional email (recipient addresses, content)",
       "crossesBoundary": true
     },
     {
       "id": "DF-5",
       "from": "app",
-      "to": "email",
-      "description": "Transactional email (recipient addresses, content)",
-      "data": "Transactional email (recipient addresses, content)",
+      "to": "idp",
+      "description": "OIDC/OAuth flows, identity claims",
+      "data": "OIDC/OAuth flows, identity claims",
       "crossesBoundary": true
     },
     {
@@ -433,5 +433,67 @@
       "data": "Telemetry, error traces",
       "crossesBoundary": true
     }
-  ]
+  ],
+  "evidence": {
+    "inputs": [
+      {
+        "path": ".env.example",
+        "role": "env",
+        "sha256": "d5ec1500cc8c28207ebae1fbac6e262cb3ace331addf030f9788b84a96c9b95b"
+      },
+      {
+        "path": "app/api/health/route.ts",
+        "role": "route",
+        "sha256": "0c803c29b1da288571a2574c69dc83d98b91d88fd13e256de33747df209867d7"
+      },
+      {
+        "path": "app/api/orders/route.ts",
+        "role": "route",
+        "sha256": "65aca9418f202dc793f16120fa0f4d8165f162e56d419fb5168dd24cdffc3453"
+      },
+      {
+        "path": "app/api/users/[id]/route.ts",
+        "role": "route",
+        "sha256": "d5b6fcf96833c204986399eeb4ee522f1ea9967a0dd4ff9e63c9f0af3a213626"
+      },
+      {
+        "path": "app/api/users/route.ts",
+        "role": "route",
+        "sha256": "dc62e926a2fb2573e94746d633abad40652ffee0c5a652cfc6fd0d387651027c"
+      },
+      {
+        "path": "app/api/webhooks/stripe/route.ts",
+        "role": "route",
+        "sha256": "c5739b0e1c617a2b2a4a5e1957b7516f4fff67fc630faef07609d58f9060ad29"
+      },
+      {
+        "path": "architecture.yaml",
+        "role": "manifest",
+        "sha256": "fdeba60b8cc3a6d5bb679ae3e9f5927679ac14392588223b0220c4af80a2729f"
+      },
+      {
+        "path": "docker-compose.yml",
+        "role": "ports",
+        "sha256": "a31794badef8709136fe6e2c094e8e5025e09c8b7aa8dead3f85bb913196c703"
+      },
+      {
+        "path": "Dockerfile",
+        "role": "ports",
+        "sha256": "6266478b2223b562f025dde483735ef8b4c26523644112d062733b5604b7a35a"
+      },
+      {
+        "path": "package.json",
+        "role": "ports",
+        "sha256": "37f387d61448e3b59d96ebb721406c418468c4dbefe30855cf41af87876990a3"
+      },
+      {
+        "path": "prisma/schema.prisma",
+        "role": "schema",
+        "sha256": "1f3a7ae3c6fb82517dddd07875081bc4a1c5260181a15e7b969195dbf8b6856f"
+      }
+    ],
+    "gitCommit": "ee98d56b55de6ab7a57b65c8c67728fd4c004f02",
+    "gitDirty": true,
+    "modelDigest": "3310cfbbf9d207eeb65664c8d25b5959b467ed218bb73895668879bcb032640c"
+  }
 }

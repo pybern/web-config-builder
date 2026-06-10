@@ -3,7 +3,8 @@
     "metadata": {
       "title": "ACME Orders — derived security controls",
       "version": "1",
-      "generated-at": "2026-06-10T08:57:18.660Z",
+      "generated-at": "2026-06-10T09:06:42.556Z",
+      "model-digest": "sha256:3310cfbbf9d207eeb65664c8d25b5959b467ed218bb73895668879bcb032640c",
       "baseline": "essential-eight",
       "data-classification": "confidential"
     },
@@ -207,7 +208,7 @@
             "name": "Third-party service register",
             "severity": "mandatory",
             "description": "Each external integration has an owner, a data-sharing assessment and credentials scoped to least privilege, rotated on schedule.",
-            "rationale": "External services in use: Stripe, Identity provider, Email provider, Telemetry / analytics.",
+            "rationale": "External services in use: Stripe, Email provider, Identity provider, Telemetry / analytics.",
             "framework-references": [
               "NIST SA-9",
               "SOC 2 vendor mgmt"

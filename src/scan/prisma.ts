@@ -6,6 +6,8 @@ import type { DataEntity } from "../model.js";
 export interface PrismaScanResult {
   datasourceProvider: string | null;
   entities: DataEntity[];
+  /** Files read, for the evidence layer. */
+  files: string[];
 }
 
 const PII_FIELD_HINTS = [
@@ -45,7 +47,7 @@ export async function scanPrisma(projectDir: string): Promise<PrismaScanResult> 
     cwd: projectDir,
     ignore: ["**/node_modules/**"],
   });
-  if (files.length === 0) return { datasourceProvider: null, entities: [] };
+  if (files.length === 0) return { datasourceProvider: null, entities: [], files: [] };
 
   const source = readFileSync(path.join(projectDir, files[0]), "utf8");
 
@@ -69,5 +71,5 @@ export async function scanPrisma(projectDir: string): Promise<PrismaScanResult> 
     entities.push({ name, store: "db", fields, piiSuspect });
   }
 
-  return { datasourceProvider, entities };
+  return { datasourceProvider, entities, files: [files[0]] };
 }
