@@ -1,0 +1,233 @@
+{
+  "component-definition": {
+    "metadata": {
+      "title": "ACME Orders — derived security controls",
+      "version": "1",
+      "generated-at": "2026-06-10T08:57:18.660Z",
+      "baseline": "essential-eight",
+      "data-classification": "confidential"
+    },
+    "components": [
+      {
+        "uuid": "generated-web-app",
+        "type": "software",
+        "title": "ACME Orders",
+        "control-implementations": [
+          {
+            "control-id": "APP-01",
+            "domain": "application",
+            "name": "AuthN/AuthZ on API routes",
+            "severity": "mandatory",
+            "description": "Every API route enforces authentication and authorization or is explicitly registered as anonymous.",
+            "rationale": "2/5 discovered route(s) have no detectable auth guard: /api/health, /api/webhooks/stripe.",
+            "framework-references": [
+              "NIST AC-3",
+              "OWASP ASVS 4.x"
+            ]
+          },
+          {
+            "control-id": "APP-02",
+            "domain": "application",
+            "name": "Input validation at the boundary",
+            "severity": "mandatory",
+            "description": "All API route inputs are schema-validated (e.g. zod) before use; ORM parameterization is the only DB access path.",
+            "rationale": "5 API route(s) accept external input.",
+            "framework-references": [
+              "OWASP ASVS 5.x",
+              "NIST SI-10"
+            ]
+          },
+          {
+            "control-id": "CUS-01",
+            "domain": "governance",
+            "name": "Custom control",
+            "severity": "mandatory",
+            "description": "Quarterly access review of staff accounts with order data access.",
+            "rationale": "Declared in architecture.yaml (security.additionalControls).",
+            "framework-references": []
+          },
+          {
+            "control-id": "DAT-01",
+            "domain": "data-protection",
+            "name": "Encryption at rest",
+            "severity": "mandatory",
+            "description": "Database storage and backups are encrypted at rest (provider-managed keys minimum; customer-managed keys for restricted data).",
+            "rationale": "Persistent database present; data classification is \"confidential\".",
+            "framework-references": [
+              "NIST SC-28",
+              "CIS 3.11"
+            ]
+          },
+          {
+            "control-id": "DAT-02",
+            "domain": "data-protection",
+            "name": "Database network isolation",
+            "severity": "mandatory",
+            "description": "Database is not internet-reachable; access is restricted to the application zone via private networking and credentials are stored in a secrets manager.",
+            "rationale": "Database component placed in restricted data zone.",
+            "framework-references": [
+              "NIST AC-3/SC-7",
+              "CIS 12"
+            ]
+          },
+          {
+            "control-id": "DAT-03",
+            "domain": "data-protection",
+            "name": "PII handling",
+            "severity": "mandatory",
+            "description": "PII inventory maintained; collection minimized; retention/deletion schedule defined; PII excluded from logs and telemetry.",
+            "rationale": "PII declared in architecture.yaml.",
+            "framework-references": [
+              "NIST PT-2/PT-3",
+              "GDPR Art. 5",
+              "APP 11"
+            ]
+          },
+          {
+            "control-id": "GOV-01",
+            "domain": "governance",
+            "name": "Architecture review gate",
+            "severity": "mandatory",
+            "description": "Changes to architecture.yaml, prisma schema, or route surface regenerate these artefacts in CI; a diff in generated artefacts requires architecture sign-off in the PR.",
+            "rationale": "Artefacts are generated at build time — the diff IS the review trigger.",
+            "framework-references": [
+              "NIST CM-3/CM-4"
+            ]
+          },
+          {
+            "control-id": "GOV-02",
+            "domain": "governance",
+            "name": "Baseline alignment",
+            "severity": "mandatory",
+            "description": "Controls assessed against the declared baseline: essential-eight.",
+            "rationale": "Baseline \"essential-eight\" declared in architecture.yaml.",
+            "framework-references": [
+              "essential-eight"
+            ]
+          },
+          {
+            "control-id": "GOV-03",
+            "domain": "governance",
+            "name": "Penetration testing",
+            "severity": "mandatory",
+            "description": "Independent penetration test before production go-live and after material architecture changes.",
+            "rationale": "Declared in architecture.yaml (security.penTestRequired).",
+            "framework-references": [
+              "NIST CA-8"
+            ]
+          },
+          {
+            "control-id": "GOV-04",
+            "domain": "governance",
+            "name": "Data residency",
+            "severity": "mandatory",
+            "description": "All persistent data and backups remain in: Australia only. Hosting regions (ap-southeast-2) must comply.",
+            "rationale": "Residency requirement declared in architecture.yaml.",
+            "framework-references": [
+              "NIST SA-9(5)"
+            ]
+          },
+          {
+            "control-id": "IDM-01",
+            "domain": "identity",
+            "name": "Federated identity & MFA",
+            "severity": "mandatory",
+            "description": "Authentication delegated to the identity provider; MFA enforced for all users; no local password store.",
+            "rationale": "Identity provider integration present and/or SSO/MFA declared in manifest.",
+            "framework-references": [
+              "NIST IA-2",
+              "Essential Eight (MFA)"
+            ]
+          },
+          {
+            "control-id": "LOG-01",
+            "domain": "logging-monitoring",
+            "name": "Audit logging",
+            "severity": "mandatory",
+            "description": "Authentication events, privileged actions and data-mutating API calls are logged with actor, action, timestamp; logs shipped to centralized, tamper-evident storage.",
+            "rationale": "Audit logging required by manifest.",
+            "framework-references": [
+              "NIST AU-2/AU-9",
+              "Essential Eight"
+            ]
+          },
+          {
+            "control-id": "NET-01",
+            "domain": "network",
+            "name": "TLS on all ingress",
+            "severity": "mandatory",
+            "description": "All internet-facing endpoints terminate TLS 1.2+ with valid certificates; HTTP redirects to HTTPS; HSTS enabled.",
+            "rationale": "Internet ingress detected: edge:443.",
+            "framework-references": [
+              "NIST SC-8",
+              "OWASP ASVS 9.1",
+              "CIS 3.10"
+            ]
+          },
+          {
+            "control-id": "NET-02",
+            "domain": "network",
+            "name": "Edge protection (WAF / rate limiting)",
+            "severity": "mandatory",
+            "description": "Internet-facing entry points are protected by a WAF or platform-level rate limiting and DDoS protection.",
+            "rationale": "WAF declared in manifest — verify rule set coverage.",
+            "framework-references": [
+              "NIST SC-5",
+              "OWASP ASVS 13.x"
+            ]
+          },
+          {
+            "control-id": "NET-03",
+            "domain": "network",
+            "name": "Network segmentation enforced",
+            "severity": "mandatory",
+            "description": "Traffic crossing trust boundaries is restricted to the connections in the port matrix (network.md); default-deny between zones; the data zone accepts connections only from the application zone.",
+            "rationale": "9 connection(s) cross trust boundaries (see network.md port matrix).",
+            "framework-references": [
+              "NIST SC-7",
+              "Essential Eight (network segmentation)",
+              "CIS 12"
+            ]
+          },
+          {
+            "control-id": "RES-01",
+            "domain": "resilience",
+            "name": "Backups and restore testing",
+            "severity": "mandatory",
+            "description": "Automated daily backups with tested restores; retention aligned to data classification and residency requirements.",
+            "rationale": "Persistent data store present.",
+            "framework-references": [
+              "NIST CP-9",
+              "Essential Eight (regular backups)"
+            ]
+          },
+          {
+            "control-id": "SUP-01",
+            "domain": "supply-chain",
+            "name": "Third-party service register",
+            "severity": "mandatory",
+            "description": "Each external integration has an owner, a data-sharing assessment and credentials scoped to least privilege, rotated on schedule.",
+            "rationale": "External services in use: Stripe, Identity provider, Email provider, Telemetry / analytics.",
+            "framework-references": [
+              "NIST SA-9",
+              "SOC 2 vendor mgmt"
+            ]
+          },
+          {
+            "control-id": "SUP-02",
+            "domain": "supply-chain",
+            "name": "Dependency and secret hygiene",
+            "severity": "mandatory",
+            "description": "Lockfile-pinned dependencies with automated vulnerability scanning; secret scanning in CI; secrets only via the platform secret store (never in the repo).",
+            "rationale": "Standard for all Next.js builds with third-party SDKs.",
+            "framework-references": [
+              "Essential Eight (patching)",
+              "NIST SI-2",
+              "SLSA"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

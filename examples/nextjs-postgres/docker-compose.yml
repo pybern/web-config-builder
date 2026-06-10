@@ -1,0 +1,33 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://app:app@db:5432/acme_orders?sslmode=disable
+    depends_on:
+      - db
+    networks:
+      - app_net
+      - data_net
+
+  db:
+    image: postgres:17
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: acme_orders
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - data_net
+
+networks:
+  app_net:
+  data_net:
+    internal: true
+
+volumes:
+  pgdata:
