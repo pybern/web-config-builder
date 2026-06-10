@@ -1,0 +1,42 @@
+{
+  "name": "web-config-builder",
+  "version": "0.1.0",
+  "description": "Generate architecture artefacts (logical/network/physical diagrams, dataflow, security controls) from code + a declarative manifest, as a prebuild step.",
+  "main": "dist/cli.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build": "tsc",
+    "dev": "tsx src/cli.ts",
+    "example:generate": "tsx src/cli.ts generate -d examples/nextjs-postgres",
+    "example:check": "tsx src/cli.ts generate -d examples/nextjs-postgres --check",
+    "example:verify": "tsx src/cli.ts verify -d examples/nextjs-postgres"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pybern/web-config-builder.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/pybern/web-config-builder/issues"
+  },
+  "homepage": "https://github.com/pybern/web-config-builder#readme",
+  "type": "module",
+  "dependencies": {
+    "@clack/prompts": "^1.5.1",
+    "commander": "^15.0.0",
+    "fast-glob": "^3.3.3",
+    "picocolors": "^1.1.1",
+    "yaml": "^2.9.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.2",
+    "tsx": "^4.22.4",
+    "typescript": "^6.0.3"
+  },
+  "bin": {
+    "web-config-builder": "dist/cli.js"
+  }
+}

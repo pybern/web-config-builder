@@ -1,0 +1,503 @@
+{
+  "generatedAt": "2026-06-10T09:12:26.736Z",
+  "manifest": {
+    "version": 1,
+    "system": {
+      "name": "ACME Orders",
+      "description": "Order management portal for ACME retail staff.",
+      "owner": "platform-team",
+      "repository": "github.com/acme/orders",
+      "dataClassification": "confidential"
+    },
+    "hosting": {
+      "provider": "aws",
+      "regions": [
+        "ap-southeast-2"
+      ],
+      "cdn": true,
+      "waf": true,
+      "environments": [
+        "dev",
+        "staging",
+        "prod"
+      ]
+    },
+    "network": {
+      "zones": [
+        {
+          "id": "internet",
+          "name": "Internet",
+          "trust": "untrusted"
+        },
+        {
+          "id": "edge",
+          "name": "Public Edge",
+          "trust": "dmz",
+          "description": "CloudFront + AWS WAF. Terminates TLS from the internet."
+        },
+        {
+          "id": "app",
+          "name": "Application Zone",
+          "trust": "trusted",
+          "description": "Private subnets running the Next.js service. No direct internet exposure.",
+          "cidr": "10.0.1.0/24"
+        },
+        {
+          "id": "data",
+          "name": "Data Zone",
+          "trust": "restricted",
+          "description": "RDS subnets. Only reachable from the application zone on 5432.",
+          "cidr": "10.0.2.0/24"
+        },
+        {
+          "id": "external",
+          "name": "External / Third Party",
+          "trust": "untrusted",
+          "description": "SaaS and third-party services outside our network perimeter."
+        }
+      ],
+      "placements": {},
+      "ingress": []
+    },
+    "integrations": [
+      {
+        "id": "payments",
+        "name": "Stripe",
+        "kind": "payments",
+        "direction": "both",
+        "protocol": "https",
+        "port": 443,
+        "zone": "external",
+        "dataExchanged": "Payment intents and webhook events (no raw card data — SAQ-A)"
+      }
+    ],
+    "security": {
+      "baseline": "essential-eight",
+      "sso": true,
+      "mfa": true,
+      "pii": true,
+      "phi": false,
+      "pci": false,
+      "encryptionAtRest": true,
+      "auditLogging": true,
+      "penTestRequired": true,
+      "dataResidency": "Australia only",
+      "additionalControls": [
+        "Quarterly access review of staff accounts with order data access."
+      ],
+      "anonymousRoutes": [
+        "/api/health",
+        "/api/webhooks/stripe"
+      ]
+    }
+  },
+  "zones": [
+    {
+      "id": "internet",
+      "name": "Internet",
+      "trust": "untrusted"
+    },
+    {
+      "id": "edge",
+      "name": "Public Edge",
+      "trust": "dmz",
+      "description": "CloudFront + AWS WAF. Terminates TLS from the internet."
+    },
+    {
+      "id": "app",
+      "name": "Application Zone",
+      "trust": "trusted",
+      "description": "Private subnets running the Next.js service. No direct internet exposure.",
+      "cidr": "10.0.1.0/24"
+    },
+    {
+      "id": "data",
+      "name": "Data Zone",
+      "trust": "restricted",
+      "description": "RDS subnets. Only reachable from the application zone on 5432.",
+      "cidr": "10.0.2.0/24"
+    },
+    {
+      "id": "external",
+      "name": "External / Third Party",
+      "trust": "untrusted",
+      "description": "SaaS and third-party services outside our network perimeter."
+    }
+  ],
+  "components": [
+    {
+      "id": "user",
+      "name": "End User (Browser)",
+      "kind": "browser",
+      "technology": "Web browser",
+      "zone": "internet",
+      "origin": "synthetic"
+    },
+    {
+      "id": "edge",
+      "name": "CDN + WAF",
+      "kind": "waf",
+      "technology": "CloudFront + AWS WAF",
+      "zone": "edge",
+      "origin": "manifest"
+    },
+    {
+      "id": "app",
+      "name": "ACME Orders (Next.js)",
+      "kind": "app",
+      "technology": "Next.js — SSR, RSC and API routes",
+      "zone": "app",
+      "description": "5 API route(s) discovered",
+      "origin": "discovered"
+    },
+    {
+      "id": "payments",
+      "name": "Stripe",
+      "kind": "external",
+      "technology": "payments",
+      "zone": "external",
+      "origin": "manifest"
+    },
+    {
+      "id": "db",
+      "name": "PostgreSQL",
+      "kind": "database",
+      "technology": "database",
+      "zone": "data",
+      "origin": "discovered"
+    },
+    {
+      "id": "email",
+      "name": "Email provider",
+      "kind": "external",
+      "technology": "email",
+      "zone": "external",
+      "origin": "discovered"
+    },
+    {
+      "id": "idp",
+      "name": "Identity provider",
+      "kind": "external",
+      "technology": "auth",
+      "zone": "external",
+      "origin": "discovered"
+    },
+    {
+      "id": "telemetry",
+      "name": "Telemetry / analytics",
+      "kind": "external",
+      "technology": "analytics",
+      "zone": "external",
+      "origin": "discovered"
+    }
+  ],
+  "connections": [
+    {
+      "from": "user",
+      "to": "edge",
+      "protocol": "https",
+      "port": 443,
+      "description": "Page loads + API calls (TLS 1.2+)",
+      "encrypted": true,
+      "crossesBoundary": true
+    },
+    {
+      "from": "edge",
+      "to": "app",
+      "protocol": "https",
+      "port": 3000,
+      "description": "Proxied origin traffic",
+      "encrypted": true,
+      "crossesBoundary": true
+    },
+    {
+      "from": "app",
+      "to": "payments",
+      "protocol": "https",
+      "port": 443,
+      "description": "Payment intents and webhook events (no raw card data — SAQ-A)",
+      "encrypted": true,
+      "crossesBoundary": true
+    },
+    {
+      "from": "payments",
+      "to": "edge",
+      "protocol": "https",
+      "port": 443,
+      "description": "Webhooks / callbacks",
+      "encrypted": true,
+      "crossesBoundary": true
+    },
+    {
+      "from": "app",
+      "to": "db",
+      "protocol": "tcp",
+      "port": 5432,
+      "description": "SQL over TLS via ORM (parameterized queries)",
+      "encrypted": true,
+      "crossesBoundary": true
+    },
+    {
+      "from": "app",
+      "to": "email",
+      "protocol": "https",
+      "port": 443,
+      "description": "Transactional email (recipient addresses, content)",
+      "encrypted": true,
+      "crossesBoundary": true
+    },
+    {
+      "from": "app",
+      "to": "idp",
+      "protocol": "https",
+      "port": 443,
+      "description": "OIDC/OAuth flows, identity claims",
+      "encrypted": true,
+      "crossesBoundary": true
+    },
+    {
+      "from": "idp",
+      "to": "edge",
+      "protocol": "https",
+      "port": 443,
+      "description": "Webhooks / callbacks",
+      "encrypted": true,
+      "crossesBoundary": true
+    },
+    {
+      "from": "app",
+      "to": "telemetry",
+      "protocol": "https",
+      "port": 443,
+      "description": "Telemetry, error traces",
+      "encrypted": true,
+      "crossesBoundary": true
+    }
+  ],
+  "routes": [
+    {
+      "path": "/api/health",
+      "methods": [
+        "GET"
+      ],
+      "file": "app/api/health/route.ts",
+      "authenticated": "unknown"
+    },
+    {
+      "path": "/api/orders",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/orders/route.ts",
+      "authenticated": true
+    },
+    {
+      "path": "/api/users",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/users/route.ts",
+      "authenticated": true
+    },
+    {
+      "path": "/api/users/:id",
+      "methods": [
+        "GET",
+        "DELETE"
+      ],
+      "file": "app/api/users/[id]/route.ts",
+      "authenticated": true
+    },
+    {
+      "path": "/api/webhooks/stripe",
+      "methods": [
+        "POST"
+      ],
+      "file": "app/api/webhooks/stripe/route.ts",
+      "authenticated": "unknown"
+    }
+  ],
+  "entities": [
+    {
+      "name": "User",
+      "store": "db",
+      "fields": [
+        "id",
+        "email",
+        "fullName",
+        "phone",
+        "createdAt",
+        "orders",
+        "sessions"
+      ],
+      "piiSuspect": true
+    },
+    {
+      "name": "Session",
+      "store": "db",
+      "fields": [
+        "id",
+        "userId",
+        "user",
+        "expiresAt",
+        "ipAddress"
+      ],
+      "piiSuspect": true
+    },
+    {
+      "name": "Product",
+      "store": "db",
+      "fields": [
+        "id",
+        "sku",
+        "name",
+        "description",
+        "priceCents",
+        "orders"
+      ],
+      "piiSuspect": false
+    },
+    {
+      "name": "Order",
+      "store": "db",
+      "fields": [
+        "id",
+        "userId",
+        "user",
+        "status",
+        "shippingAddress",
+        "totalCents",
+        "createdAt",
+        "items"
+      ],
+      "piiSuspect": true
+    },
+    {
+      "name": "OrderItem",
+      "store": "db",
+      "fields": [
+        "id",
+        "orderId",
+        "order",
+        "productId",
+        "product",
+        "quantity"
+      ],
+      "piiSuspect": false
+    }
+  ],
+  "dataFlows": [
+    {
+      "id": "DF-1",
+      "from": "user",
+      "to": "app",
+      "description": "User requests: page loads, form submissions, API calls",
+      "data": "Credentials/session tokens, user-submitted content",
+      "crossesBoundary": true
+    },
+    {
+      "id": "DF-2",
+      "from": "app",
+      "to": "db",
+      "description": "Reads/writes of application data via ORM",
+      "data": "Application records incl. PII-suspect entities: User, Session, Order",
+      "crossesBoundary": true
+    },
+    {
+      "id": "DF-3",
+      "from": "app",
+      "to": "payments",
+      "description": "Payment intents and webhook events (no raw card data — SAQ-A)",
+      "data": "Payment intents and webhook events (no raw card data — SAQ-A)",
+      "crossesBoundary": true
+    },
+    {
+      "id": "DF-4",
+      "from": "app",
+      "to": "email",
+      "description": "Transactional email (recipient addresses, content)",
+      "data": "Transactional email (recipient addresses, content)",
+      "crossesBoundary": true
+    },
+    {
+      "id": "DF-5",
+      "from": "app",
+      "to": "idp",
+      "description": "OIDC/OAuth flows, identity claims",
+      "data": "OIDC/OAuth flows, identity claims",
+      "crossesBoundary": true
+    },
+    {
+      "id": "DF-6",
+      "from": "app",
+      "to": "telemetry",
+      "description": "Telemetry, error traces",
+      "data": "Telemetry, error traces",
+      "crossesBoundary": true
+    }
+  ],
+  "evidence": {
+    "inputs": [
+      {
+        "path": ".env.example",
+        "role": "env",
+        "sha256": "d5ec1500cc8c28207ebae1fbac6e262cb3ace331addf030f9788b84a96c9b95b"
+      },
+      {
+        "path": "app/api/health/route.ts",
+        "role": "route",
+        "sha256": "0c803c29b1da288571a2574c69dc83d98b91d88fd13e256de33747df209867d7"
+      },
+      {
+        "path": "app/api/orders/route.ts",
+        "role": "route",
+        "sha256": "65aca9418f202dc793f16120fa0f4d8165f162e56d419fb5168dd24cdffc3453"
+      },
+      {
+        "path": "app/api/users/[id]/route.ts",
+        "role": "route",
+        "sha256": "d5b6fcf96833c204986399eeb4ee522f1ea9967a0dd4ff9e63c9f0af3a213626"
+      },
+      {
+        "path": "app/api/users/route.ts",
+        "role": "route",
+        "sha256": "dc62e926a2fb2573e94746d633abad40652ffee0c5a652cfc6fd0d387651027c"
+      },
+      {
+        "path": "app/api/webhooks/stripe/route.ts",
+        "role": "route",
+        "sha256": "c5739b0e1c617a2b2a4a5e1957b7516f4fff67fc630faef07609d58f9060ad29"
+      },
+      {
+        "path": "architecture.yaml",
+        "role": "manifest",
+        "sha256": "99f5fce5ef6c8c00a60a2b7d237090d32ea96b369def5350f51da6566f74aae0"
+      },
+      {
+        "path": "docker-compose.yml",
+        "role": "ports",
+        "sha256": "a31794badef8709136fe6e2c094e8e5025e09c8b7aa8dead3f85bb913196c703"
+      },
+      {
+        "path": "Dockerfile",
+        "role": "ports",
+        "sha256": "6266478b2223b562f025dde483735ef8b4c26523644112d062733b5604b7a35a"
+      },
+      {
+        "path": "package.json",
+        "role": "ports",
+        "sha256": "d63e97722da034dae49950b218626e8a766563997994faa80dc9934b60d81f90"
+      },
+      {
+        "path": "prisma/schema.prisma",
+        "role": "schema",
+        "sha256": "1f3a7ae3c6fb82517dddd07875081bc4a1c5260181a15e7b969195dbf8b6856f"
+      }
+    ],
+    "gitCommit": "a236bdc7ca63d18641ea6b8b5ec23a290aba0bba",
+    "gitDirty": true,
+    "modelDigest": "34ac377ff3d7fa40f488b0b954621f3649dee7c90ba0009872c7bfbd2166cb2f"
+  }
+}

@@ -1,0 +1,71 @@
+# Architecture manifest — the declarative source for facts that cannot be
+# derived from code (hosting, zoning, classification, security requirements).
+# Everything else (routes, DB models, integrations, ports) is discovered by
+# `web-config-builder generate` at build time. Schema: src/schema.ts
+
+version: 1
+system:
+  name: ACME Orders
+  description: Order management portal for ACME retail staff.
+  owner: platform-team
+  repository: github.com/acme/orders
+  dataClassification: confidential
+
+hosting:
+  provider: aws
+  regions:
+    - ap-southeast-2
+  cdn: true
+  waf: true
+  environments:
+    - dev
+    - staging
+    - prod
+
+network:
+  zones:
+    - id: edge
+      name: Public Edge
+      trust: dmz
+      description: CloudFront + AWS WAF. Terminates TLS from the internet.
+    - id: app
+      name: Application Zone
+      trust: trusted
+      cidr: 10.0.1.0/24
+      description: Private subnets running the Next.js service. No direct internet exposure.
+    - id: data
+      name: Data Zone
+      trust: restricted
+      cidr: 10.0.2.0/24
+      description: RDS subnets. Only reachable from the application zone on 5432.
+  placements: {}
+  ingress: []
+
+# Declared integrations override/extend what the env scanner discovers.
+integrations:
+  - id: payments
+    name: Stripe
+    kind: payments
+    direction: both
+    protocol: https
+    port: 443
+    zone: external
+    dataExchanged: Payment intents and webhook events (no raw card data — SAQ-A)
+
+security:
+  baseline: essential-eight
+  sso: true
+  mfa: true
+  pii: true
+  phi: false
+  pci: false
+  encryptionAtRest: true
+  auditLogging: true
+  penTestRequired: true
+  dataResidency: Australia only
+  additionalControls:
+    - Quarterly access review of staff accounts with order data access.
+  # Accepted anonymous exposure — everything else without an auth guard fails POL-04.
+  anonymousRoutes:
+    - /api/health
+    - /api/webhooks/stripe

@@ -1,0 +1,26 @@
+# Architecture governance gate: regenerates the artefacts and fails if the
+# committed copies are stale. A diff in docs/architecture/** in a PR is the
+# signal that the architecture changed and needs sign-off (pair this with a
+# CODEOWNERS entry for docs/architecture/**).
+name: architecture-artefacts
+
+on:
+  pull_request:
+    paths:
+      - "examples/nextjs-postgres/**"
+      - "src/**"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Gate 1: committed artefacts must match what the code declares.
+      - run: npm run example:check
+      # Gate 2: policy invariants + deviation from the approved baseline model.
+      - run: npm run example:verify
