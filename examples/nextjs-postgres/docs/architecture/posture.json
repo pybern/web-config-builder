@@ -1,0 +1,56 @@
+{
+  "system": "ACME Orders",
+  "generatedAt": "2026-06-10T09:12:26.736Z",
+  "gitCommit": "a236bdc7ca63d18641ea6b8b5ec23a290aba0bba",
+  "metrics": {
+    "modelDigest": "34ac377ff3d7fa40f488b0b954621f3649dee7c90ba0009872c7bfbd2166cb2f",
+    "routes": {
+      "total": 5,
+      "authenticated": 3,
+      "allowlistedAnonymous": 2,
+      "unaccounted": 0,
+      "coverage": 1
+    },
+    "connections": {
+      "total": 9,
+      "encrypted": 9,
+      "coverage": 1,
+      "trustBoundaryCrossings": 9
+    },
+    "data": {
+      "entities": 5,
+      "piiSuspect": 3
+    },
+    "components": {
+      "total": 8,
+      "external": 4
+    },
+    "controls": {
+      "mandatory": 18,
+      "recommended": 0
+    },
+    "policyFindings": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "info": 1
+    },
+    "scores": {
+      "policy": 100,
+      "apiAuth": 100,
+      "encryption": 100,
+      "overall": 100
+    }
+  },
+  "findings": [
+    {
+      "id": "POL-06",
+      "severity": "info",
+      "title": "Anonymous route accepts mutations",
+      "detail": "POST /api/webhooks/stripe is allowlisted as anonymous and accepts state-changing methods. Acceptable for signature-verified webhooks; confirm verification exists.",
+      "subject": "/api/webhooks/stripe",
+      "remediation": "Ensure request authenticity is verified in-handler (e.g. webhook signatures) and rate limiting applies."
+    }
+  ]
+}

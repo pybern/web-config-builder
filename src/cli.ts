@@ -18,6 +18,15 @@ import {
   generateControlsJson,
   generateControlsMarkdown,
 } from "./generate/controls.js";
+import {
+  computePosture,
+  generatePostureJson,
+  generatePostureMarkdown,
+} from "./generate/posture.js";
+import { evaluatePolicies } from "./verify/policy.js";
+import { diffModels } from "./verify/diff.js";
+import { countBySeverity, SEVERITY_RANK, type Severity } from "./verify/findings.js";
+import type { ArchitectureModel } from "./model.js";
 
 const program = new Command();
 program
@@ -207,6 +216,8 @@ program
 
     const model = await buildModel(projectDir, parsed.data);
     const controls = deriveControls(model);
+    const policyFindings = evaluatePolicies(model);
+    const posture = computePosture(model, controls, policyFindings);
 
     const artefacts: Record<string, string> = {
       "logical.md": generateLogicalDiagram(model),
@@ -215,6 +226,8 @@ program
       "dataflow.md": generateDataflow(model),
       "security-controls.md": generateControlsMarkdown(model, controls),
       "security-controls.json": generateControlsJson(model, controls),
+      "posture.md": generatePostureMarkdown(model, posture, policyFindings),
+      "posture.json": generatePostureJson(model, posture, policyFindings),
       "architecture.model.json": JSON.stringify(model, null, 2),
     };
 
@@ -253,6 +266,107 @@ program
         `Model digest sha256:${model.evidence.modelDigest} over ${model.evidence.inputs.length} content-addressed input file(s)${model.evidence.gitCommit ? ` @ ${model.evidence.gitCommit.slice(0, 12)}${model.evidence.gitDirty ? " (dirty)" : ""}` : ""}.`,
       ),
     );
+  });
+
+program
+  .command("verify")
+  .description("Security gate: evaluate policy invariants and report deviations from the approved baseline model")
+  .option("-d, --dir <dir>", "project directory", ".")
+  .option(
+    "--baseline <path>",
+    "approved baseline model (relative to project dir)",
+    "docs/architecture/architecture.model.json",
+  )
+  .option("--fail-on <severity>", "exit non-zero at or above this severity (critical|high|medium|low|info)", "high")
+  .option("--report <path>", "also write the report as markdown (relative to project dir)")
+  .action(async (opts) => {
+    const projectDir = path.resolve(opts.dir);
+    const manifestPath = path.join(projectDir, "architecture.yaml");
+    const baselinePath = path.join(projectDir, opts.baseline);
+    const failOn = opts.failOn as Severity;
+    if (!(failOn in SEVERITY_RANK)) {
+      console.error(pc.red(`Invalid --fail-on "${opts.failOn}". Use one of: critical, high, medium, low, info.`));
+      process.exit(1);
+    }
+    if (!existsSync(manifestPath)) {
+      console.error(pc.red(`No architecture.yaml found in ${projectDir}.`));
+      process.exit(1);
+    }
+    if (!existsSync(baselinePath)) {
+      console.error(
+        pc.red(
+          `No approved baseline at ${opts.baseline}. Run \`web-config-builder generate\` and commit the artefacts to establish one.`,
+        ),
+      );
+      process.exit(1);
+    }
+
+    const parsed = ManifestSchema.safeParse(parseYaml(readFileSync(manifestPath, "utf8")));
+    if (!parsed.success) {
+      console.error(pc.red("architecture.yaml failed validation."));
+      process.exit(1);
+    }
+    const baseline = JSON.parse(readFileSync(baselinePath, "utf8")) as ArchitectureModel;
+    const current = await buildModel(projectDir, parsed.data);
+
+    const policyFindings = evaluatePolicies(current);
+    const deviations =
+      baseline.evidence?.modelDigest === current.evidence.modelDigest
+        ? []
+        : diffModels(baseline, current);
+    const findings = [...policyFindings, ...deviations];
+
+    const lines: string[] = [];
+    lines.push(`# Security verification — ${current.manifest.system.name}`);
+    lines.push("");
+    lines.push(
+      `Baseline digest: \`sha256:${baseline.evidence?.modelDigest ?? "unknown"}\` → current digest: \`sha256:${current.evidence.modelDigest}\`` +
+        (deviations.length === 0 && policyFindings.length === 0 ? " (no findings)" : ""),
+    );
+    lines.push("");
+    for (const [label, list] of [
+      ["Policy invariant violations", policyFindings],
+      ["Deviations from approved baseline", deviations],
+    ] as const) {
+      lines.push(`## ${label} (${list.length})`);
+      lines.push("");
+      if (list.length) {
+        lines.push("| ID | Severity | Finding | Subject | Detail | Remediation |");
+        lines.push("|---|---|---|---|---|---|");
+        for (const f of list) {
+          lines.push(`| ${f.id} | ${f.severity} | ${f.title} | ${f.subject} | ${f.detail} | ${f.remediation} |`);
+        }
+      } else {
+        lines.push("_None._");
+      }
+      lines.push("");
+    }
+    const report = lines.join("\n");
+
+    if (opts.report) {
+      const reportPath = path.join(projectDir, opts.report);
+      mkdirSync(path.dirname(reportPath), { recursive: true });
+      writeFileSync(reportPath, report + "\n");
+      console.log(pc.green(`Report written to ${path.relative(projectDir, reportPath)}`));
+    } else {
+      console.log(report);
+    }
+
+    const counts = countBySeverity(findings);
+    const summary = (Object.entries(counts) as [Severity, number][])
+      .filter(([, n]) => n > 0)
+      .map(([sev, n]) => `${n} ${sev}`)
+      .join(", ");
+    const failing = findings.filter((f) => SEVERITY_RANK[f.severity] >= SEVERITY_RANK[failOn]);
+    if (failing.length) {
+      console.error(
+        pc.red(
+          `\nFAIL: ${failing.length} finding(s) at or above "${failOn}" (${summary}). Fix the findings or re-approve the baseline by regenerating and committing the artefacts.`,
+        ),
+      );
+      process.exit(1);
+    }
+    console.log(pc.green(`\nPASS${summary ? ` (below threshold: ${summary})` : ""}.`));
   });
 
 /**

@@ -96,6 +96,12 @@ export const SecurityRequirementsSchema = z.object({
   penTestRequired: z.boolean().default(false),
   dataResidency: z.string().optional(),
   additionalControls: z.array(z.string()).default([]),
+  /**
+   * Routes that are intentionally unauthenticated (health checks,
+   * signature-verified webhooks, public content). Anything else without a
+   * detectable auth guard is a policy finding.
+   */
+  anonymousRoutes: z.array(z.string()).default([]),
 });
 export type SecurityRequirements = z.infer<typeof SecurityRequirementsSchema>;
 

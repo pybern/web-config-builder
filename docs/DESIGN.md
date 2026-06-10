@@ -67,6 +67,25 @@ Turborepo's project graph (and Nx's) is derived deterministically from workspace
 - **Borrowed discipline:** content-addressed inputs → canonical hash → cache/verify. That is exactly the `evidence` block.
 - **Future scanner:** in a monorepo, `turbo run build --dry=json` / `nx graph --file=graph.json` (or `pnpm list --json`) yields the internal package dependency graph deterministically; mapping it into the model would decompose the single `app` component into C4 level-3 modules (which package talks to the DB, which owns the payment integration). Module-level import graphs from [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) or [madge](https://github.com/pahen/madge) serve the same purpose in single-package repos.
 
+## Deviation from design, and measurement
+
+A generated design is only a control if deviation from it is detected and posture is measured. The loop has three layers, each catching a different failure mode:
+
+| Layer | Command | Catches | Failure mode addressed |
+|---|---|---|---|
+| Staleness | `generate --check` | Committed artefacts no longer match the code | "The diagram is out of date" |
+| Policy invariants | `verify` (`POL-*`) | The *current* architecture violates design rules regardless of history | "It was always wrong and nobody noticed" |
+| Baseline deviation | `verify` (`DEV-*`) | The graph differs from the last *approved* model | "Something changed since security signed off" |
+
+Key design decisions:
+
+- **The approved baseline is the committed `architecture.model.json`, identified by its evidence digest.** Approval is not a separate workflow: regenerating, reviewing the artefact diff in the PR and committing *is* the re-approval act (enforced by CODEOWNERS on `docs/architecture/**`). `verify` short-circuits when baseline and current digests are equal — the determinism work is what makes this comparison sound.
+- **Deviations are severity-classified by security impact, not just listed.** A new authenticated route is `low`; a new trust-boundary-crossing connection is `high`; a connection that lost encryption or an untrusted→data-zone path is `critical`. `--fail-on` (default `high`) makes the gate tunable per repo maturity without turning it off.
+- **Exemptions are declarations, not suppressions.** An unauthenticated route is only acceptable if listed in `security.anonymousRoutes` — which makes the accepted exposure a reviewed, versioned register (and stale entries are themselves findings, so the register cannot rot).
+- **Measurement is explainable.** `posture.json` exposes raw counts (auth coverage, encryption coverage, boundary crossings, PII entities, external dependencies, findings by severity) and derives 0–100 scores with fixed, documented weights. Every lost point traces to a listed finding or uncovered item — no opaque scoring. Because it is keyed by model digest and git commit, collecting `posture.json` per commit gives the measurement-over-time series governance usually asks for.
+
+What this deliberately does **not** catch: deviation between the model and *deployed reality* (e.g. a manually opened security group). That requires comparing the declared graph against IaC (`terraform graph`) and runtime telemetry (VPC flow logs / OTel) — the model and digest are the stable comparison target for both; see roadmap items 2 and 7.
+
 ## Key trade-offs
 
 - **Mermaid over Structurizr/D2 as the default renderer.** Mermaid renders natively in GitHub/GitLab PRs and Backstage with zero toolchain; that maximizes the chance the artefacts are actually reviewed. Structurizr DSL and D2 emitters are additive later (the model already carries everything they need).

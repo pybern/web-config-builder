@@ -20,4 +20,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Gate 1: committed artefacts must match what the code declares.
       - run: npm run example:check
+      # Gate 2: policy invariants + deviation from the approved baseline model.
+      - run: npm run example:verify

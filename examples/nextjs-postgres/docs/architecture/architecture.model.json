@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-06-10T09:06:42.556Z",
+  "generatedAt": "2026-06-10T09:12:26.736Z",
   "manifest": {
     "version": 1,
     "system": {
@@ -84,6 +84,10 @@
       "dataResidency": "Australia only",
       "additionalControls": [
         "Quarterly access review of staff accounts with order data access."
+      ],
+      "anonymousRoutes": [
+        "/api/health",
+        "/api/webhooks/stripe"
       ]
     }
   },
@@ -469,7 +473,7 @@
       {
         "path": "architecture.yaml",
         "role": "manifest",
-        "sha256": "fdeba60b8cc3a6d5bb679ae3e9f5927679ac14392588223b0220c4af80a2729f"
+        "sha256": "99f5fce5ef6c8c00a60a2b7d237090d32ea96b369def5350f51da6566f74aae0"
       },
       {
         "path": "docker-compose.yml",
@@ -484,7 +488,7 @@
       {
         "path": "package.json",
         "role": "ports",
-        "sha256": "37f387d61448e3b59d96ebb721406c418468c4dbefe30855cf41af87876990a3"
+        "sha256": "d63e97722da034dae49950b218626e8a766563997994faa80dc9934b60d81f90"
       },
       {
         "path": "prisma/schema.prisma",
@@ -492,8 +496,8 @@
         "sha256": "1f3a7ae3c6fb82517dddd07875081bc4a1c5260181a15e7b969195dbf8b6856f"
       }
     ],
-    "gitCommit": "ee98d56b55de6ab7a57b65c8c67728fd4c004f02",
+    "gitCommit": "a236bdc7ca63d18641ea6b8b5ec23a290aba0bba",
     "gitDirty": true,
-    "modelDigest": "3310cfbbf9d207eeb65664c8d25b5959b467ed218bb73895668879bcb032640c"
+    "modelDigest": "34ac377ff3d7fa40f488b0b954621f3649dee7c90ba0009872c7bfbd2166cb2f"
   }
 }

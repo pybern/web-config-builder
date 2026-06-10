@@ -71,7 +71,8 @@ In the target app:
 | `dataflow.md` | DFD with trust boundaries, flow register, ORM-derived entity list with PII flagging | Security, privacy, threat modelling |
 | `security-controls.md` | Controls matrix derived by rules from architecture facts, each with a *why-it-applies* rationale and framework refs (NIST 800-53, Essential Eight, OWASP ASVS, CIS) | Governance, risk, audit |
 | `security-controls.json` | The same controls in machine-readable, OSCAL-inspired shape | GRC tooling |
-| `architecture.model.json` | The full normalized model | Future integrations (Backstage, Structurizr, CMDB, …) |
+| `posture.md` / `posture.json` | Measured security posture: coverage metrics, policy findings, explainable 0–100 scores, keyed by model digest + commit | Security, leadership trend tracking |
+| `architecture.model.json` | The full normalized model — also the **approved baseline** that `verify` diffs against | Future integrations (Backstage, Structurizr, CMDB, …) |
 
 See [`examples/nextjs-postgres/docs/architecture/`](examples/nextjs-postgres/docs/architecture/) for real output generated from the example app.
 
@@ -102,11 +103,28 @@ This is the same content-hashing discipline build systems like Turborepo and Nx 
 
 > Note: Turborepo/Nx project graphs model *build-time package and task dependencies* (who depends on whom inside the monorepo). This model captures *runtime topology* (zones, ports, dataflows, external services). They are complementary: in a monorepo, the Turborepo/Nx graph is a useful additional scanner input for decomposing the app component into internal modules — see `docs/DESIGN.md`.
 
+## Deviation detection and measurement
+
+Design-time artefacts only stay trustworthy if deviation from them is caught and posture is measured. Two mechanisms:
+
+**`verify` — the security gate.** Compares the freshly scanned graph against the *approved baseline* (the committed `architecture.model.json`, identified by digest) and evaluates built-in policy invariants:
+
+```bash
+web-config-builder verify -d path/to/app --fail-on high   # CI gate (default)
+```
+
+- **Policy invariants** (`POL-*`, evaluated on every run): untrusted zone must never reach the data zone directly (critical); no unencrypted connection across a trust boundary (critical); persistent stores must sit in a restricted zone (high); every route without an auth guard must be explicitly declared in `security.anonymousRoutes` (high); stale allowlist entries (low); PII present but undeclared (medium); sensitive classification without MFA (high).
+- **Baseline deviations** (`DEV-*`, severity-classified diff): new/moved components, new connections (high when crossing a trust boundary), lost encryption (critical), port/protocol changes, new or auth-weakened routes, new PII entities, and downgrades of declared security requirements (MFA off, classification change — high).
+
+Every finding carries subject, detail and remediation. Exit code is non-zero at or above `--fail-on`, so it works as a merge gate; re-approval is explicit: regenerate, review the artefact diff, commit — that updates the baseline digest. Example of a caught deviation (a developer adds an unauthenticated `/api/admin/export` route): `POL-04 high` + `DEV-ROUTE-ADDED medium` → PR fails.
+
+**`posture.md` / `posture.json` — the measure.** Generated with every build: API auth coverage (authenticated + allowlisted vs unaccounted routes), connection encryption coverage, trust-boundary crossing count, PII entity count, external dependency count, and policy findings — rolled into explainable 0–100 scores (policy 50%, API auth 30%, encryption 20%). `posture.json` is keyed by model digest and git commit, so it can be collected per commit for trend dashboards.
+
 ## Governance model
 
 - `security-controls.md` is the **baseline**: every control carries the architecture fact that triggered it, so the matrix is explainable to auditors and self-updates when the architecture changes (add a queue → queue controls appear).
-- The CI workflow ([`.github/workflows/architecture.yml`](.github/workflows/architecture.yml)) runs `generate --check`; stale artefacts fail the PR.
-- Add a CODEOWNERS rule for `docs/architecture/**` so any artefact diff requires architecture/security sign-off — the diff *is* the review request.
+- The CI workflow ([`.github/workflows/architecture.yml`](.github/workflows/architecture.yml)) runs two gates: `generate --check` (artefacts must match the code) and `verify` (policy invariants + deviation from the approved baseline).
+- Add a CODEOWNERS rule for `docs/architecture/**` so any artefact diff requires architecture/security sign-off — the diff *is* the review request, and committing it is the explicit act of baseline re-approval.
 
 ## Future-proofing / extension points
 
@@ -140,8 +158,10 @@ src/
   schema.ts              # architecture.yaml schema (zod)
   build.ts               # merges scans + manifest into the model
   model.ts               # normalized model types, trust-boundary computation
+  evidence.ts            # input hashing, canonical digest, git binding
   scan/                  # nextRoutes, prisma, env, ports
-  generate/              # diagrams, dataflow, controls
+  generate/              # diagrams, dataflow, controls, posture
+  verify/                # policy invariants, baseline diff, findings
 examples/nextjs-postgres # realistic example app + generated artefacts
 .github/workflows        # CI staleness gate
 ```

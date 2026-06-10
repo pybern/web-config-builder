@@ -65,3 +65,7 @@ security:
   dataResidency: Australia only
   additionalControls:
     - Quarterly access review of staff accounts with order data access.
+  # Accepted anonymous exposure — everything else without an auth guard fails POL-04.
+  anonymousRoutes:
+    - /api/health
+    - /api/webhooks/stripe
