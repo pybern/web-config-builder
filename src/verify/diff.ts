@@ -1,4 +1,5 @@
 import type { ArchitectureModel } from "../model.js";
+import { DEVIATION_RULES } from "../gates.js";
 import type { Finding, Severity } from "./findings.js";
 
 /**
@@ -7,9 +8,18 @@ import type { Finding, Severity } from "./findings.js";
  * built from the current code + manifest. Every deviation is classified by
  * security impact, so the report separates "new feature surface to review"
  * from "the design's security properties were weakened".
+ *
+ * Severities (and escalation conditions) come from the declarative catalog
+ * in src/gates.ts (also rendered as the gates.yaml artefact), so the
+ * enforced baseline and the declared baseline are the same data.
  */
 
 const connKey = (c: { from: string; to: string }) => `${c.from} → ${c.to}`;
+
+const sev = (id: string): Severity => DEVIATION_RULES[id].severity;
+const sevEscalated = (id: string): Severity =>
+  DEVIATION_RULES[id].escalatedSeverity ?? DEVIATION_RULES[id].severity;
+const title = (id: string): string => DEVIATION_RULES[id].title;
 
 export function diffModels(
   baseline: ArchitectureModel,
@@ -31,8 +41,8 @@ export function diffModels(
     if (base && base.trust !== zone.trust) {
       add(
         "DEV-ZONE-TRUST",
-        "high",
-        "Zone trust level changed",
+        sev("DEV-ZONE-TRUST"),
+        title("DEV-ZONE-TRUST"),
         `Zone "${zone.id}" trust changed ${base.trust} → ${zone.trust}; all boundary crossings involving it were re-evaluated.`,
         zone.id,
         "Confirm the zoning decision with security; regenerate and re-approve the artefacts.",
@@ -47,8 +57,8 @@ export function diffModels(
       const sensitive = comp.kind === "database" || comp.kind === "storage" || comp.zone === "external";
       add(
         "DEV-COMP-ADDED",
-        sensitive ? "medium" : "low",
-        "Component not in approved design",
+        sensitive ? sevEscalated("DEV-COMP-ADDED") : sev("DEV-COMP-ADDED"),
+        title("DEV-COMP-ADDED"),
         `${comp.name} (${comp.kind}, zone ${comp.zone}, origin ${comp.origin}) appeared since the baseline.`,
         comp.id,
         "Review the new component, then regenerate artefacts to update the approved baseline.",
@@ -56,8 +66,8 @@ export function diffModels(
     } else if (base.zone !== comp.zone) {
       add(
         "DEV-COMP-MOVED",
-        "high",
-        "Component moved between zones",
+        sev("DEV-COMP-MOVED"),
+        title("DEV-COMP-MOVED"),
         `${comp.name} moved from zone "${base.zone}" to "${comp.zone}".`,
         comp.id,
         "Zone moves change the segmentation model — requires security sign-off.",
@@ -68,8 +78,8 @@ export function diffModels(
     if (!current.components.some((c) => c.id === base.id)) {
       add(
         "DEV-COMP-REMOVED",
-        "info",
-        "Component removed from design",
+        sev("DEV-COMP-REMOVED"),
+        title("DEV-COMP-REMOVED"),
         `${base.name} (${base.kind}) no longer appears in the model.`,
         base.id,
         "Confirm decommissioning; remove related firewall rules, credentials and vendor register entries.",
@@ -83,10 +93,10 @@ export function diffModels(
     if (!base) {
       add(
         "DEV-CONN-ADDED",
-        conn.crossesBoundary ? "high" : "medium",
+        conn.crossesBoundary ? sevEscalated("DEV-CONN-ADDED") : sev("DEV-CONN-ADDED"),
         conn.crossesBoundary
           ? "New connection crosses a trust boundary"
-          : "New connection not in approved design",
+          : title("DEV-CONN-ADDED"),
         `${connKey(conn)} (${conn.protocol}${conn.port ? `:${conn.port}` : ""}, encrypted: ${conn.encrypted}) is not in the baseline.`,
         connKey(conn),
         "New network paths require a firewall/SG change request and baseline re-approval.",
@@ -96,8 +106,8 @@ export function diffModels(
     if (base.encrypted && !conn.encrypted) {
       add(
         "DEV-CONN-ENCRYPTION",
-        "critical",
-        "Connection lost encryption",
+        sev("DEV-CONN-ENCRYPTION"),
+        title("DEV-CONN-ENCRYPTION"),
         `${connKey(conn)} was encrypted in the approved design and is now ${conn.protocol} without encryption.`,
         connKey(conn),
         "Restore TLS on the channel before merging.",
@@ -106,8 +116,8 @@ export function diffModels(
     if (base.port !== conn.port || base.protocol !== conn.protocol) {
       add(
         "DEV-CONN-PORT",
-        "medium",
-        "Connection port/protocol changed",
+        sev("DEV-CONN-PORT"),
+        title("DEV-CONN-PORT"),
         `${connKey(conn)} changed ${base.protocol}${base.port ? `:${base.port}` : ""} → ${conn.protocol}${conn.port ? `:${conn.port}` : ""}.`,
         connKey(conn),
         "Update firewall rules/security groups to match, then re-approve the baseline.",
@@ -118,8 +128,8 @@ export function diffModels(
     if (!current.connections.some((c) => connKey(c) === connKey(base))) {
       add(
         "DEV-CONN-REMOVED",
-        "info",
-        "Connection removed from design",
+        sev("DEV-CONN-REMOVED"),
+        title("DEV-CONN-REMOVED"),
         `${connKey(base)} no longer appears in the model.`,
         connKey(base),
         "Tighten the corresponding firewall rule to keep the implemented network at least-privilege.",
@@ -133,8 +143,8 @@ export function diffModels(
     if (!base) {
       add(
         "DEV-ROUTE-ADDED",
-        route.authenticated === true ? "low" : "medium",
-        "API route not in approved design",
+        route.authenticated === true ? sevEscalated("DEV-ROUTE-ADDED") : sev("DEV-ROUTE-ADDED"),
+        title("DEV-ROUTE-ADDED"),
         `${route.methods.join("/")} ${route.path} (auth: ${route.authenticated}) appeared since the baseline.`,
         route.path,
         "Review exposure; if anonymous by design, add to security.anonymousRoutes.",
@@ -144,8 +154,8 @@ export function diffModels(
     if (base.authenticated === true && route.authenticated !== true) {
       add(
         "DEV-ROUTE-AUTH",
-        "high",
-        "Route authentication weakened",
+        sev("DEV-ROUTE-AUTH"),
+        title("DEV-ROUTE-AUTH"),
         `${route.path} had a detectable auth guard in the baseline; now: ${route.authenticated}.`,
         route.path,
         "Restore the auth guard or justify the change with security review.",
@@ -155,8 +165,8 @@ export function diffModels(
     if (newMethods.length) {
       add(
         "DEV-ROUTE-METHODS",
-        "low",
-        "Route accepts new HTTP methods",
+        sev("DEV-ROUTE-METHODS"),
+        title("DEV-ROUTE-METHODS"),
         `${route.path} now also accepts ${newMethods.join(", ")}.`,
         route.path,
         "Confirm the new methods are intended and covered by authZ.",
@@ -167,8 +177,8 @@ export function diffModels(
     if (!current.routes.some((r) => r.path === base.path)) {
       add(
         "DEV-ROUTE-REMOVED",
-        "info",
-        "API route removed",
+        sev("DEV-ROUTE-REMOVED"),
+        title("DEV-ROUTE-REMOVED"),
         `${base.path} no longer exists.`,
         base.path,
         "Remove any stale allowlist entries and external documentation.",
@@ -182,7 +192,7 @@ export function diffModels(
     if (!base && entity.piiSuspect) {
       add(
         "DEV-DATA-PII",
-        "medium",
+        sev("DEV-DATA-PII"),
         "New PII-suspect entity",
         `Entity ${entity.name} (fields: ${entity.fields.slice(0, 6).join(", ")}) appeared and looks like it holds personal information.`,
         entity.name,
@@ -191,7 +201,7 @@ export function diffModels(
     } else if (base && !base.piiSuspect && entity.piiSuspect) {
       add(
         "DEV-DATA-PII",
-        "medium",
+        sev("DEV-DATA-PII"),
         "Entity became PII-suspect",
         `Entity ${entity.name} gained fields that look like personal information.`,
         entity.name,
@@ -207,8 +217,8 @@ export function diffModels(
     if (baseSec[key] === true && curSec[key] === false) {
       add(
         "DEV-SEC-WEAKENED",
-        "high",
-        "Declared security requirement disabled",
+        sev("DEV-SEC-WEAKENED"),
+        title("DEV-SEC-WEAKENED"),
         `security.${key} was true in the approved design and is now false.`,
         `security.${key}`,
         "Security requirement downgrades need explicit governance sign-off.",
@@ -218,8 +228,8 @@ export function diffModels(
   if (baseline.manifest.system.dataClassification !== current.manifest.system.dataClassification) {
     add(
       "DEV-SEC-CLASSIFICATION",
-      "high",
-      "Data classification changed",
+      sev("DEV-SEC-CLASSIFICATION"),
+      title("DEV-SEC-CLASSIFICATION"),
       `system.dataClassification changed ${baseline.manifest.system.dataClassification} → ${current.manifest.system.dataClassification}.`,
       "system.dataClassification",
       "Classification drives control severity — requires governance sign-off.",
@@ -228,8 +238,8 @@ export function diffModels(
   if (baseSec.baseline !== curSec.baseline) {
     add(
       "DEV-SEC-BASELINE",
-      "medium",
-      "Control baseline changed",
+      sev("DEV-SEC-BASELINE"),
+      title("DEV-SEC-BASELINE"),
       `security.baseline changed ${baseSec.baseline} → ${curSec.baseline}.`,
       "security.baseline",
       "Re-map controls against the new framework and re-approve.",

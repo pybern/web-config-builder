@@ -2,21 +2,16 @@ import type { ArchitectureModel } from "../model.js";
 import type { Control } from "./controls.js";
 import type { Finding, Severity } from "../verify/findings.js";
 import { countBySeverity } from "../verify/findings.js";
+import { POSTURE_PENALTY, POSTURE_WEIGHTS } from "../gates.js";
 
 /**
  * Security posture measurement: turns the model + policy evaluation into
  * numbers that can be tracked per commit (posture.json) and read by humans
  * (posture.md). Scores are deliberately simple and fully explainable —
  * every point lost traces to a listed finding or an uncovered item.
+ * Penalties and score weights come from the declarative catalog in
+ * src/gates.ts (also rendered as the gates.yaml artefact).
  */
-
-const PENALTY: Record<Severity, number> = {
-  critical: 40,
-  high: 15,
-  medium: 7,
-  low: 3,
-  info: 0,
-};
 
 export interface PostureMetrics {
   modelDigest: string;
@@ -68,11 +63,15 @@ export function computePosture(
   const connCoverage = connTotal === 0 ? 1 : encrypted / connTotal;
 
   const bySeverity = countBySeverity(policyFindings);
-  const penalty = policyFindings.reduce((sum, f) => sum + PENALTY[f.severity], 0);
+  const penalty = policyFindings.reduce((sum, f) => sum + POSTURE_PENALTY[f.severity], 0);
   const policyScore = Math.max(0, 100 - penalty);
   const apiAuthScore = Math.round(routeCoverage * 100);
   const encryptionScore = Math.round(connCoverage * 100);
-  const overall = Math.round(0.5 * policyScore + 0.3 * apiAuthScore + 0.2 * encryptionScore);
+  const overall = Math.round(
+    POSTURE_WEIGHTS.policy * policyScore +
+      POSTURE_WEIGHTS.apiAuth * apiAuthScore +
+      POSTURE_WEIGHTS.encryption * encryptionScore,
+  );
 
   return {
     modelDigest: model.evidence.modelDigest,
@@ -134,7 +133,7 @@ export function generatePostureMarkdown(
     "",
     "| Dimension | Score | Basis |",
     "|---|---|---|",
-    `| **Overall** | **${metrics.scores.overall}/100** | policy 50% + API auth 30% + encryption 20% |`,
+    `| **Overall** | **${metrics.scores.overall}/100** | policy ${POSTURE_WEIGHTS.policy * 100}% + API auth ${POSTURE_WEIGHTS.apiAuth * 100}% + encryption ${POSTURE_WEIGHTS.encryption * 100}% |`,
     `| Policy compliance | ${metrics.scores.policy}/100 | 100 minus severity-weighted invariant violations |`,
     `| API auth coverage | ${metrics.scores.apiAuth}/100 | ${metrics.routes.authenticated} authenticated + ${metrics.routes.allowlistedAnonymous} allowlisted of ${metrics.routes.total} routes |`,
     `| Encryption coverage | ${metrics.scores.encryption}/100 | ${metrics.connections.encrypted} of ${metrics.connections.total} connections encrypted |`,

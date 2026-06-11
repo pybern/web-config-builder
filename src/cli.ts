@@ -23,6 +23,8 @@ import {
   generatePostureJson,
   generatePostureMarkdown,
 } from "./generate/posture.js";
+import { generateGatesYaml } from "./generate/gates.js";
+import { DEFAULT_FAIL_ON } from "./gates.js";
 import { evaluatePolicies } from "./verify/policy.js";
 import { diffModels } from "./verify/diff.js";
 import { countBySeverity, SEVERITY_RANK, type Severity } from "./verify/findings.js";
@@ -228,6 +230,7 @@ program
       "security-controls.json": generateControlsJson(model, controls),
       "posture.md": generatePostureMarkdown(model, posture, policyFindings),
       "posture.json": generatePostureJson(model, posture, policyFindings),
+      "gates.yaml": generateGatesYaml(model),
       "architecture.model.json": JSON.stringify(model, null, 2),
     };
 
@@ -277,7 +280,11 @@ program
     "approved baseline model (relative to project dir)",
     "docs/architecture/architecture.model.json",
   )
-  .option("--fail-on <severity>", "exit non-zero at or above this severity (critical|high|medium|low|info)", "high")
+  .option(
+    "--fail-on <severity>",
+    "exit non-zero at or above this severity (critical|high|medium|low|info)",
+    DEFAULT_FAIL_ON,
+  )
   .option("--report <path>", "also write the report as markdown (relative to project dir)")
   .action(async (opts) => {
     const projectDir = path.resolve(opts.dir);

@@ -72,6 +72,7 @@ In the target app:
 | `security-controls.md` | Controls matrix derived by rules from architecture facts, each with a *why-it-applies* rationale and framework refs (NIST 800-53, Essential Eight, OWASP ASVS, CIS) | Governance, risk, audit |
 | `security-controls.json` | The same controls in machine-readable, OSCAL-inspired shape | GRC tooling |
 | `posture.md` / `posture.json` | Measured security posture: coverage metrics, policy findings, explainable 0–100 scores, keyed by model digest + commit | Security, leadership trend tracking |
+| `gates.yaml` | **Declared gate baselines**: every gate (staleness, `POL-*` invariants, `DEV-*` deviations, posture), each rule's severity + escalation condition, the manifest knobs that tune it, and this system's effective values | Reviewers, auditors, new team members — read this first to know what the gates enforce |
 | `architecture.model.json` | The full normalized model — also the **approved baseline** that `verify` diffs against | Future integrations (Backstage, Structurizr, CMDB, …) |
 
 See [`examples/nextjs-postgres/docs/architecture/`](examples/nextjs-postgres/docs/architecture/) for real output generated from the example app.
@@ -118,6 +119,11 @@ web-config-builder verify -d path/to/app --fail-on high   # CI gate (default)
 
 Every finding carries subject, detail and remediation. Exit code is non-zero at or above `--fail-on`, so it works as a merge gate; re-approval is explicit: regenerate, review the artefact diff, commit — that updates the baseline digest. Example of a caught deviation (a developer adds an unauthenticated `/api/admin/export` route): `POL-04 high` + `DEV-ROUTE-ADDED medium` → PR fails.
 
+**`gates.yaml` — the declared gate baselines.** A single declarative file, generated into `docs/architecture/`, that answers "what exactly do the gates enforce for this system?" without reading the verifier source. Per gate (artefact staleness, `POL-*` policy invariants, `DEV-*` baseline deviations, posture measurement) it declares: the command, whether it blocks the merge, the artefacts it covers, every rule with its baseline severity and escalation condition, the manifest knobs that tune the rule (`security.anonymousRoutes`, `system.dataClassification`, zone trust levels, …), this system's effective values for those knobs, the default `--fail-on` threshold, and the baseline re-approval procedure. Two properties make it trustworthy rather than merely descriptive:
+
+- It is rendered from the **same rule catalog ([`src/gates.ts`](src/gates.ts)) the verifier executes** — `policy.ts`, `diff.ts` and `posture.ts` import their severities, escalations, penalties and score weights from it, so changing a severity changes the enforcement and the declaration in one reviewable diff.
+- It is **itself a generated artefact**, so the staleness gate (`generate --check`) fails CI whenever the committed declaration no longer matches the enforced behaviour. A hand-maintained "what our gates do" page cannot make either guarantee.
+
 **`posture.md` / `posture.json` — the measure.** Generated with every build: API auth coverage (authenticated + allowlisted vs unaccounted routes), connection encryption coverage, trust-boundary crossing count, PII entity count, external dependency count, and policy findings — rolled into explainable 0–100 scores (policy 50%, API auth 30%, encryption 20%). `posture.json` is keyed by model digest and git commit, so it can be collected per commit for trend dashboards.
 
 ## Governance model
@@ -133,6 +139,8 @@ Everything funnels through `architecture.model.json`. To extend:
 - **New scanner** (e.g. Drizzle, Express routes, Terraform): add a module in `src/scan/` that contributes components/connections/entities to the model. Generators are untouched.
 - **New artefact/renderer** (e.g. Structurizr DSL, LikeC4, D2, OpenAPI, full OSCAL): add an emitter in `src/generate/` that consumes the model. Scanners are untouched.
 - **New controls**: add a rule in `src/generate/controls.ts` — a predicate over the model plus the controls it implies.
+- **New gate rules / severity changes**: edit the declarative catalog in `src/gates.ts` — the verifier behaviour and the `gates.yaml` declaration update together.
+- **Gate declaration upgrade paths**: per-repo severity overrides (a schema-validated `gates` section in `architecture.yaml` merged over the catalog defaults, mirroring how `security.anonymousRoutes` already declares accepted exposure); exporting the catalog as an [OSCAL profile](https://pages.nist.gov/OSCAL/) so GRC tooling consumes the gate baseline directly; or compiling the rules to [OPA/Rego bundles](https://www.openpolicyagent.org/) for organisations standardised on conftest-style policy engines.
 
 ## Prior art and patterns this adopts
 
@@ -159,8 +167,10 @@ src/
   build.ts               # merges scans + manifest into the model
   model.ts               # normalized model types, trust-boundary computation
   evidence.ts            # input hashing, canonical digest, git binding
+  gates.ts               # declarative gate/rule catalog — single source for severities,
+                         #   thresholds, posture weights AND the gates.yaml artefact
   scan/                  # nextRoutes, prisma, env, ports
-  generate/              # diagrams, dataflow, controls, posture
+  generate/              # diagrams, dataflow, controls, posture, gates
   verify/                # policy invariants, baseline diff, findings
 examples/nextjs-postgres # realistic example app + generated artefacts
 .github/workflows        # CI staleness gate

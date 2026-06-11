@@ -3,7 +3,7 @@
     "metadata": {
       "title": "ACME Orders — derived security controls",
       "version": "1",
-      "generated-at": "2026-06-10T09:12:26.736Z",
+      "generated-at": "2026-06-10T10:35:55.572Z",
       "model-digest": "sha256:34ac377ff3d7fa40f488b0b954621f3649dee7c90ba0009872c7bfbd2166cb2f",
       "baseline": "essential-eight",
       "data-classification": "confidential"
