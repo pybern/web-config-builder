@@ -77,6 +77,8 @@ In the target app:
 
 See [`examples/nextjs-postgres/docs/architecture/`](examples/nextjs-postgres/docs/architecture/) for real output generated from the example app.
 
+Starting from scratch? [`docs/templates/physical-diagram.template.md`](docs/templates/physical-diagram.template.md) is an annotated template for the physical/deployment view — it makes the information a physical diagram requires explicit (mapped to `architecture.yaml` and discovered facts) so you can confirm you are collecting the right inputs before generating.
+
 ## What is scanned vs what is asked
 
 | Fact | Source | How |
